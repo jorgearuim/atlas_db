@@ -8,6 +8,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
 
 
 st.set_page_config(
@@ -64,22 +65,23 @@ def inject_styles() -> None:
         """
         <style>
             :root {
-                --panel: rgba(8, 20, 36, 0.78);
-                --panel-strong: rgba(10, 24, 43, 0.92);
-                --text: #edf3ff;
-                --muted: #8fa7c2;
-                --line: rgba(173, 194, 218, 0.16);
-                --accent: #4dd0c8;
-                --accent-2: #67e8f9;
+                --panel: rgba(12, 18, 28, 0.78);
+                --panel-strong: rgba(16, 23, 34, 0.94);
+                --text: #eef3f8;
+                --muted: #9aa8b7;
+                --line: rgba(176, 190, 205, 0.18);
+                --accent: #2dd4bf;
+                --accent-2: #38bdf8;
+                --wealth: #7dd3fc;
+                --savings: #86efac;
+                --cash: #facc15;
                 --danger: #fb7185;
-                --shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+                --shadow: 0 18px 56px rgba(0, 0, 0, 0.28);
             }
 
             .stApp {
                 background:
-                    radial-gradient(circle at top left, rgba(77, 208, 200, 0.14), transparent 25%),
-                    radial-gradient(circle at 85% 15%, rgba(103, 232, 249, 0.12), transparent 22%),
-                    linear-gradient(160deg, #040b14 0%, #07111f 55%, #0c1829 100%);
+                    linear-gradient(160deg, #060910 0%, #0c111a 54%, #101622 100%);
                 color: var(--text);
             }
 
@@ -94,10 +96,10 @@ def inject_styles() -> None:
             }
 
             .hero {
-                padding: 2rem 2rem 1.6rem 2rem;
+                padding: 1.45rem 1.5rem 1.25rem 1.5rem;
                 border: 1px solid var(--line);
-                border-radius: 28px;
-                background: linear-gradient(135deg, rgba(8, 20, 36, 0.92), rgba(5, 14, 28, 0.72));
+                border-radius: 8px;
+                background: linear-gradient(135deg, rgba(16, 23, 34, 0.96), rgba(9, 14, 22, 0.82));
                 box-shadow: var(--shadow);
                 margin-bottom: 1.4rem;
                 overflow: hidden;
@@ -114,7 +116,7 @@ def inject_styles() -> None:
 
             .eyebrow {
                 color: var(--accent-2);
-                letter-spacing: 0.18em;
+                letter-spacing: 0;
                 font-size: 0.72rem;
                 text-transform: uppercase;
                 margin-bottom: 0.7rem;
@@ -122,10 +124,10 @@ def inject_styles() -> None:
             }
 
             .hero h1 {
-                font-size: clamp(2.2rem, 4vw, 3.8rem);
+                font-size: clamp(2rem, 3.2vw, 3.1rem);
                 margin: 0;
-                line-height: 1;
-                letter-spacing: -0.04em;
+                line-height: 1.04;
+                letter-spacing: 0;
             }
 
             .hero p {
@@ -139,7 +141,7 @@ def inject_styles() -> None:
             div[data-testid="metric-container"] {
                 background: linear-gradient(180deg, rgba(10, 24, 43, 0.9), rgba(7, 17, 31, 0.86));
                 border: 1px solid var(--line);
-                border-radius: 22px;
+                border-radius: 8px;
                 padding: 0.9rem 1rem;
                 box-shadow: var(--shadow);
             }
@@ -147,7 +149,7 @@ def inject_styles() -> None:
             div[data-testid="stPlotlyChart"] {
                 background: var(--panel);
                 border: 1px solid var(--line);
-                border-radius: 24px;
+                border-radius: 8px;
                 padding: 0.8rem;
                 box-shadow: var(--shadow);
             }
@@ -155,9 +157,51 @@ def inject_styles() -> None:
             div[data-testid="stForm"] {
                 background: var(--panel-strong);
                 border: 1px solid var(--line);
-                border-radius: 24px;
+                border-radius: 8px;
                 padding: 1rem 1rem 0.35rem 1rem;
                 box-shadow: var(--shadow);
+            }
+
+            .focus-strip {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 0.85rem;
+                margin: 0.2rem 0 1.2rem 0;
+            }
+
+            .focus-card {
+                border: 1px solid var(--line);
+                border-radius: 8px;
+                padding: 0.9rem 1rem;
+                background: rgba(16, 23, 34, 0.72);
+                box-shadow: var(--shadow);
+            }
+
+            .focus-label {
+                color: var(--muted);
+                font-size: 0.78rem;
+                text-transform: uppercase;
+                letter-spacing: 0;
+                margin-bottom: 0.25rem;
+            }
+
+            .focus-value {
+                color: var(--text);
+                font-size: 1.25rem;
+                font-weight: 750;
+                line-height: 1.2;
+            }
+
+            .focus-note {
+                color: var(--muted);
+                font-size: 0.86rem;
+                margin-top: 0.25rem;
+            }
+
+            @media (max-width: 900px) {
+                .focus-strip {
+                    grid-template-columns: 1fr;
+                }
             }
 
             .caption-note {
@@ -182,8 +226,11 @@ def ensure_local_storage() -> None:
 
 
 def get_backend_mode() -> str:
-    google_settings = st.secrets.get("google_sheets", {})
-    service_account = st.secrets.get("gcp_service_account", {})
+    try:
+        google_settings = st.secrets.get("google_sheets", {})
+        service_account = st.secrets.get("gcp_service_account", {})
+    except StreamlitSecretNotFoundError:
+        return "local_csv"
     if google_settings.get("spreadsheet_id") and service_account:
         return "google_sheets"
     return "local_csv"
@@ -343,6 +390,26 @@ def render_hero(title: str, eyebrow: str, description: str) -> None:
         """,
         unsafe_allow_html=True,
     )
+
+
+def render_focus_strip(items: list[tuple[str, str, str]]) -> None:
+    cards = "\n".join(
+        f"""
+        <div class="focus-card">
+            <div class="focus-label">{label}</div>
+            <div class="focus-value">{value}</div>
+            <div class="focus-note">{note}</div>
+        </div>
+        """
+        for label, value, note in items
+    )
+    st.markdown(f'<section class="focus-strip">{cards}</section>', unsafe_allow_html=True)
+
+
+def period_text(start: pd.Timestamp, end: pd.Timestamp) -> str:
+    if start == end:
+        return start.strftime("%d/%m/%Y")
+    return f'{start.strftime("%d/%m/%Y")} - {end.strftime("%d/%m/%Y")}'
 
 
 def add_net_worth_form(existing_df: pd.DataFrame) -> None:
@@ -537,34 +604,78 @@ def render_flow_manager(existing_df: pd.DataFrame) -> None:
 
 def render_net_worth_kpis(df: pd.DataFrame) -> None:
     latest = df.iloc[-1]
+    first = df.iloc[0]
     previous = df.iloc[-2] if len(df) > 1 else None
 
     net_delta = latest["net_worth"] - previous["net_worth"] if previous is not None else 0.0
-    asset_delta = latest["total_assets"] - previous["total_assets"] if previous is not None else 0.0
-    liability_delta = latest["total_liabilities"] - previous["total_liabilities"] if previous is not None else 0.0
+    accumulated_delta = latest["net_worth"] - first["net_worth"]
+    cash_delta = latest["cash"] - previous["cash"] if previous is not None else 0.0
+    total_growth_pct = (accumulated_delta / first["net_worth"] * 100) if first["net_worth"] else 0.0
     growth_pct = (net_delta / previous["net_worth"] * 100) if previous is not None and previous["net_worth"] else 0.0
+
+    render_focus_strip(
+        [
+            (
+                "Riqueza acumulada",
+                currency(latest["net_worth"]),
+                f'{currency(accumulated_delta)} desde {first["date"].strftime("%d/%m/%Y")}',
+            ),
+            (
+                "Cash disponible",
+                currency(latest["cash"]),
+                f"{currency(cash_delta)} vs snapshot anterior",
+            ),
+            (
+                "Crecimiento total",
+                f"{total_growth_pct:,.1f}%".replace(",", "."),
+                period_text(first["date"], latest["date"]),
+            ),
+        ]
+    )
 
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Patrimonio neto", currency(latest["net_worth"]), currency(net_delta))
-    c2.metric("Activos", currency(latest["total_assets"]), currency(asset_delta))
-    c3.metric("Pasivos", currency(latest["total_liabilities"]), currency(liability_delta))
+    c2.metric("Cash", currency(latest["cash"]), currency(cash_delta))
+    c3.metric("Acumulado desde inicio", currency(accumulated_delta), f"{total_growth_pct:,.1f}%".replace(",", "."))
     c4.metric("Variacion periodo", f"{growth_pct:,.1f}%".replace(",", "."), latest["date"].strftime("%d/%m/%Y"))
 
 
 def render_flow_kpis(df: pd.DataFrame) -> None:
     latest = df.iloc[-1]
+    first = df.iloc[0]
     previous = df.iloc[-2] if len(df) > 1 else None
 
-    income_delta = latest["total_income"] - previous["total_income"] if previous is not None else 0.0
-    expense_delta = latest["total_expenses"] - previous["total_expenses"] if previous is not None else 0.0
     savings_delta = latest["savings"] - previous["savings"] if previous is not None else 0.0
     savings_rate = (latest["savings"] / latest["total_income"] * 100) if latest["total_income"] else 0.0
+    average_savings = df["savings"].mean()
+    total_income = df["total_income"].sum()
+    cumulative_rate = (latest["cumulative_savings"] / total_income * 100) if total_income else 0.0
+
+    render_focus_strip(
+        [
+            (
+                "Savings acumulado",
+                currency(latest["cumulative_savings"]),
+                f'{len(df)} periodos desde {first["date"].strftime("%d/%m/%Y")}',
+            ),
+            (
+                "Savings del periodo",
+                currency(latest["savings"]),
+                f"{currency(savings_delta)} vs periodo anterior",
+            ),
+            (
+                "Savings rate acumulado",
+                f"{cumulative_rate:,.1f}%".replace(",", "."),
+                f"Media por periodo: {currency(average_savings)}",
+            ),
+        ]
+    )
 
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Ingresos", currency(latest["total_income"]), currency(income_delta))
-    c2.metric("Gastos", currency(latest["total_expenses"]), currency(expense_delta))
-    c3.metric("Ahorro del periodo", currency(latest["savings"]), currency(savings_delta))
-    c4.metric("Savings rate", f"{savings_rate:,.1f}%".replace(",", "."))
+    c1.metric("Savings acumulado", currency(latest["cumulative_savings"]))
+    c2.metric("Ahorro del periodo", currency(latest["savings"]), currency(savings_delta))
+    c3.metric("Savings rate periodo", f"{savings_rate:,.1f}%".replace(",", "."))
+    c4.metric("Savings rate acumulado", f"{cumulative_rate:,.1f}%".replace(",", "."))
 
 
 def apply_chart_style(fig: go.Figure, title: str, yaxis_title: str = "", show_legend: bool = True) -> None:
@@ -597,41 +708,50 @@ def apply_chart_style(fig: go.Figure, title: str, yaxis_title: str = "", show_le
 def render_net_worth_charts(df: pd.DataFrame) -> None:
     trend_chart = go.Figure()
     trend_chart.add_trace(
-        go.Bar(
+        go.Scatter(
             x=df["date"],
-            y=df["total_assets"],
-            name="Activos",
-            marker_color="rgba(103, 232, 249, 0.35)",
-            customdata=[currency(value) for value in df["total_assets"]],
-            hovertemplate="%{x|%d/%m/%Y}<br>Activos: %{customdata}<extra></extra>",
-        )
-    )
-    trend_chart.add_trace(
-        go.Bar(
-            x=df["date"],
-            y=-df["total_liabilities"],
-            name="Pasivos",
-            marker_color="rgba(251, 113, 133, 0.35)",
-            customdata=[currency(value) for value in df["total_liabilities"]],
-            hovertemplate="%{x|%d/%m/%Y}<br>Pasivos: %{customdata}<extra></extra>",
+            y=df["net_worth"],
+            name="Riqueza acumulada",
+            mode="lines+markers",
+            line=dict(color="#7dd3fc", width=5),
+            marker=dict(size=9, color="#e0f2fe", line=dict(color="#07111f", width=2)),
+            fill="tozeroy",
+            fillcolor="rgba(125, 211, 252, 0.16)",
+            customdata=[currency(value) for value in df["net_worth"]],
+            hovertemplate="%{x|%d/%m/%Y}<br>Riqueza acumulada: %{customdata}<extra></extra>",
         )
     )
     trend_chart.add_trace(
         go.Scatter(
             x=df["date"],
-            y=df["net_worth"],
-            name="Patrimonio neto",
+            y=df["cash"],
+            name="Cash",
             mode="lines+markers",
-            line=dict(color="#4dd0c8", width=4),
-            marker=dict(size=9, color="#99f6e4", line=dict(color="#07111f", width=2)),
-            fill="tozeroy",
-            fillcolor="rgba(77, 208, 200, 0.12)",
-            customdata=[currency(value) for value in df["net_worth"]],
-            hovertemplate="%{x|%d/%m/%Y}<br>Patrimonio neto: %{customdata}<extra></extra>",
+            line=dict(color="#facc15", width=3),
+            marker=dict(size=8, color="#fef08a", line=dict(color="#07111f", width=2)),
+            customdata=[currency(value) for value in df["cash"]],
+            hovertemplate="%{x|%d/%m/%Y}<br>Cash: %{customdata}<extra></extra>",
         )
     )
-    apply_chart_style(trend_chart, "Mapa de patrimonio", "Euros")
-    trend_chart.update_layout(barmode="relative")
+    apply_chart_style(trend_chart, "Evolucion de riqueza acumulada y cash", "Euros")
+    st.plotly_chart(trend_chart, use_container_width=True)
+
+    net_worth_change = df[["date", "net_worth"]].copy()
+    net_worth_change["change"] = net_worth_change["net_worth"].diff().fillna(0.0)
+    change_chart = go.Figure(
+        go.Bar(
+            x=net_worth_change["date"],
+            y=net_worth_change["change"],
+            name="Incremento",
+            marker_color=[
+                "#86efac" if value >= 0 else "#fb7185"
+                for value in net_worth_change["change"]
+            ],
+            customdata=[currency(value) for value in net_worth_change["change"]],
+            hovertemplate="%{x|%d/%m/%Y}<br>Incremento: %{customdata}<extra></extra>",
+        )
+    )
+    apply_chart_style(change_chart, "Incremento de riqueza por snapshot", "Euros", show_legend=False)
 
     latest = df.iloc[-1]
     composition = pd.DataFrame(
@@ -654,8 +774,8 @@ def render_net_worth_charts(df: pd.DataFrame) -> None:
     bar_chart.update_layout(hovermode="closest")
     bar_chart.update_xaxes(tickangle=-25)
 
-    cols = st.columns((1.35, 1))
-    cols[0].plotly_chart(trend_chart, use_container_width=True)
+    cols = st.columns((1.25, 1))
+    cols[0].plotly_chart(change_chart, use_container_width=True)
     cols[1].plotly_chart(bar_chart, use_container_width=True)
 
     asset_mix = pd.DataFrame({"Categoria": list(ASSET_FIELDS.values()), "Valor": [latest[k] for k in ASSET_FIELDS]})
@@ -688,8 +808,6 @@ def render_net_worth_charts(df: pd.DataFrame) -> None:
             showlegend=False,
         )
 
-    net_worth_change = df[["date", "net_worth"]].copy()
-    net_worth_change["change"] = net_worth_change["net_worth"].diff().fillna(0.0)
     waterfall = go.Figure(
         go.Waterfall(
             x=net_worth_change["date"].dt.strftime("%b %Y"),
@@ -700,7 +818,7 @@ def render_net_worth_charts(df: pd.DataFrame) -> None:
             totals={"marker": {"color": "#67e8f9"}},
         )
     )
-    apply_chart_style(waterfall, "Cambio de patrimonio por snapshot", "Euros", show_legend=False)
+    apply_chart_style(waterfall, "Acumulacion puente de patrimonio", "Euros", show_legend=False)
     waterfall.update_xaxes(type="category")
 
     cols = st.columns(2)
@@ -713,59 +831,32 @@ def render_flow_charts(df: pd.DataFrame) -> None:
     flow_chart.add_trace(
         go.Bar(
             x=df["date"],
-            y=df["total_income"],
-            name="Ingresos",
-            marker_color="rgba(103, 232, 249, 0.55)",
-            customdata=[currency(value) for value in df["total_income"]],
-            hovertemplate="%{x|%d/%m/%Y}<br>Ingresos: %{customdata}<extra></extra>",
-        )
-    )
-    flow_chart.add_trace(
-        go.Bar(
-            x=df["date"],
-            y=-df["total_expenses"],
-            name="Gastos",
-            marker_color="rgba(251, 113, 133, 0.52)",
-            customdata=[currency(value) for value in df["total_expenses"]],
-            hovertemplate="%{x|%d/%m/%Y}<br>Gastos: %{customdata}<extra></extra>",
-        )
-    )
-    flow_chart.add_trace(
-        go.Scatter(
-            x=df["date"],
             y=df["savings"],
-            name="Ahorro",
-            mode="lines+markers",
-            line=dict(color="#4dd0c8", width=4),
-            marker=dict(size=9, color="#99f6e4", line=dict(color="#07111f", width=2)),
+            name="Savings del periodo",
+            marker_color=[
+                "rgba(134, 239, 172, 0.58)" if value >= 0 else "rgba(251, 113, 133, 0.58)"
+                for value in df["savings"]
+            ],
             customdata=[currency(value) for value in df["savings"]],
-            hovertemplate="%{x|%d/%m/%Y}<br>Ahorro: %{customdata}<extra></extra>",
+            hovertemplate="%{x|%d/%m/%Y}<br>Savings del periodo: %{customdata}<extra></extra>",
         )
     )
     flow_chart.add_trace(
         go.Scatter(
             x=df["date"],
             y=df["cumulative_savings"],
-            name="Ahorro acumulado",
-            mode="lines",
-            line=dict(color="#f8fafc", width=2, dash="dot"),
+            name="Savings acumulado",
+            mode="lines+markers",
+            line=dict(color="#86efac", width=5),
+            marker=dict(size=9, color="#dcfce7", line=dict(color="#07111f", width=2)),
+            fill="tozeroy",
+            fillcolor="rgba(134, 239, 172, 0.14)",
             customdata=[currency(value) for value in df["cumulative_savings"]],
-            hovertemplate="%{x|%d/%m/%Y}<br>Ahorro acumulado: %{customdata}<extra></extra>",
-            yaxis="y2",
+            hovertemplate="%{x|%d/%m/%Y}<br>Savings acumulado: %{customdata}<extra></extra>",
         )
     )
-    apply_chart_style(flow_chart, "Pulse del cash flow", "Euros")
-    flow_chart.update_layout(
-        barmode="relative",
-        yaxis2=dict(
-            title="Ahorro acumulado",
-            overlaying="y",
-            side="right",
-            showgrid=False,
-            separatethousands=True,
-            tickformat=",.0f",
-        ),
-    )
+    apply_chart_style(flow_chart, "Evolucion de savings acumulado", "Euros")
+    st.plotly_chart(flow_chart, use_container_width=True)
 
     latest = df.iloc[-1]
     latest_breakdown = pd.DataFrame(
@@ -794,8 +885,32 @@ def render_flow_charts(df: pd.DataFrame) -> None:
     bar_chart.update_layout(hovermode="closest")
     bar_chart.update_xaxes(tickangle=-25)
 
-    cols = st.columns((1.35, 1))
-    cols[0].plotly_chart(flow_chart, use_container_width=True)
+    income_expense_chart = go.Figure()
+    income_expense_chart.add_trace(
+        go.Bar(
+            x=df["date"],
+            y=df["total_income"],
+            name="Ingresos",
+            marker_color="rgba(125, 211, 252, 0.52)",
+            customdata=[currency(value) for value in df["total_income"]],
+            hovertemplate="%{x|%d/%m/%Y}<br>Ingresos: %{customdata}<extra></extra>",
+        )
+    )
+    income_expense_chart.add_trace(
+        go.Bar(
+            x=df["date"],
+            y=-df["total_expenses"],
+            name="Gastos",
+            marker_color="rgba(251, 113, 133, 0.52)",
+            customdata=[currency(value) for value in df["total_expenses"]],
+            hovertemplate="%{x|%d/%m/%Y}<br>Gastos: %{customdata}<extra></extra>",
+        )
+    )
+    apply_chart_style(income_expense_chart, "Ingresos y gastos que explican el savings", "Euros")
+    income_expense_chart.update_layout(barmode="relative")
+
+    cols = st.columns((1.25, 1))
+    cols[0].plotly_chart(income_expense_chart, use_container_width=True)
     cols[1].plotly_chart(bar_chart, use_container_width=True)
 
     savings_rate_df = df[["date", "total_income", "savings"]].copy()
@@ -817,7 +932,7 @@ def render_flow_charts(df: pd.DataFrame) -> None:
             totals={"marker": {"color": "#67e8f9"}},
         )
     )
-    apply_chart_style(waterfall, "Acumulacion de savings", "Euros", show_legend=False)
+    apply_chart_style(waterfall, "Aportes al savings acumulado", "Euros", show_legend=False)
     waterfall.update_xaxes(type="category")
 
     cols = st.columns(2)
@@ -986,8 +1101,8 @@ def render_net_worth_tab() -> None:
     latest = df.iloc[-1]
     render_hero(
         "Atlas Wealth",
-        "Personal Wealth Operating System",
-        f'Registra tu patrimonio por fecha y sigue su evolucion con una vista clara y premium. Ultimo corte: <strong>{latest["date"].strftime("%d %b %Y")}</strong>.',
+        "Acumulacion de riqueza",
+        f'Visualiza si tu patrimonio neto y tu cash crecen con el tiempo. Ultimo corte: <strong>{latest["date"].strftime("%d %b %Y")}</strong>.',
     )
     render_net_worth_kpis(df)
     render_net_worth_charts(df)
@@ -1012,8 +1127,8 @@ def render_flow_tab() -> None:
     latest = df.iloc[-1]
     render_hero(
         "Ingresos, gastos y ahorro",
-        "Cash Flow & Savings",
-        f'Sigue tu capacidad de ahorro en el tiempo y visualiza la acumulacion de savings. Ultimo periodo: <strong>{latest["date"].strftime("%d %b %Y")}</strong>.',
+        "Acumulacion de savings",
+        f'El objetivo aqui es ver cuanto dinero retienes y como se acumula periodo a periodo. Ultimo periodo: <strong>{latest["date"].strftime("%d %b %Y")}</strong>.',
     )
     render_flow_kpis(df)
     render_flow_charts(df)
